@@ -138,6 +138,28 @@ if(NMS_BUILD_PREVIEW)
 endif()
 
 # ---------------------------------------------------------------------------
+# Host-side scanner: loads the built plug-in the way a DAW does.  Useful for
+# telling "the host never found it" apart from "the host found it and refused".
+# ---------------------------------------------------------------------------
+option(NMS_BUILD_SCANNER "Build the VST3 scanner/validator tool" OFF)
+
+if(NMS_BUILD_SCANNER)
+    juce_add_console_app(nms_scan PRODUCT_NAME "NoteMySampleScan")
+    target_sources(nms_scan PRIVATE Tools/ScanPlugin.cpp)
+    target_compile_definitions(nms_scan PRIVATE
+        JUCE_PLUGINHOST_VST3=1
+        JUCE_PLUGINHOST_VST=0
+        JUCE_PLUGINHOST_AU=0
+        # Without these juce_gui_extra pulls in GTK for its web browser
+        # component, which a console scanner has no use for.
+        JUCE_WEB_BROWSER=0
+        JUCE_USE_CURL=0)
+    target_link_libraries(nms_scan
+        PRIVATE juce::juce_audio_utils
+        PUBLIC juce::juce_recommended_config_flags)
+endif()
+
+# ---------------------------------------------------------------------------
 # Tests
 # ---------------------------------------------------------------------------
 if(NMS_BUILD_TESTS)
