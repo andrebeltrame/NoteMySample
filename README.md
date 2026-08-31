@@ -3,6 +3,9 @@
 Plugin VST3 (e AU/Standalone) de análise que mostra **a nota, o acorde, a tonalidade e a escala**
 de qualquer material de áudio que passe por ele. Coloque depois do sampler, toque o sample, leia.
 
+> **Download:** um único `NoteMySample.vst3` que funciona no macOS, Windows e Linux —
+> veja a [última release](https://github.com/andrebeltrame/NoteMySample/releases/latest).
+
 Feito para o problema real de quem trabalha com música eletrônica: pads e atmos vêm de sample packs
 com o nome da nota errada, ou afinados fora do A=440, e isso só aparece quando já está batendo com o
 resto da faixa.
@@ -106,6 +109,37 @@ sudo apt install libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev \
 | macOS | `~/Library/Audio/Plug-Ins/VST3/` (e `.../Components/` para o AU) |
 | Windows | `C:\Program Files\Common Files\VST3\` |
 | Linux | `~/.vst3/` |
+
+No macOS, como o binário não é assinado, na primeira vez use botão direito → Abrir ou rode
+`xattr -dr com.apple.quarantine NoteMySample.vst3`.
+
+## Um bundle, todas as plataformas
+
+Um `.vst3` é uma **pasta**, não um arquivo, e o formato guarda o binário de cada plataforma em uma
+subpasta própria de `Contents/`:
+
+```
+NoteMySample.vst3/Contents/
+├── MacOS/NoteMySample             macOS, universal Intel + Apple Silicon
+├── x86_64-win/NoteMySample.vst3   Windows
+├── x86_64-linux/NoteMySample.so   Linux
+├── Info.plist, PkgInfo            metadados do bundle macOS, ignorados no resto
+└── Resources/moduleinfo.json
+```
+
+Nada impede que um bundle carregue todos: o host só olha a pasta da plataforma onde está rodando.
+É por isso que a release traz **um** `NoteMySample.vst3` para copiar em qualquer máquina, em vez de
+um download por sistema. O CI monta isso com `Tools/merge_vst3_bundle.sh`, que também roda local:
+
+```bash
+Tools/merge_vst3_bundle.sh saida/NoteMySample.vst3 mac/NoteMySample.vst3 win/NoteMySample.vst3
+```
+
+No Windows, o bundle em pasta é o formato padrão desde o VST3 SDK 3.6.10. Ableton Live 10.1+ e os
+hosts modernos leem normalmente; hosts muito antigos que só aceitam um `.dll` avulso, não.
+
+O Audio Unit continua sendo um download separado — o AU é um formato à parte e não cabe dentro de um
+bundle VST3.
 
 ## Testes
 

@@ -3,6 +3,7 @@ name: build
 on:
   push:
     branches: ["**"]
+    tags: ["v*"]
   pull_request:
   workflow_dispatch:
 
@@ -45,11 +46,134 @@ jobs:
       - name: Test
         run: ctest --test-dir build -C Release --output-on-failure
 
-      - name: Upload VST3
+      # Tarred rather than uploaded as loose files: artifact upload does not
+      # preserve the executable bit, and the merged bundle needs it.
+      - name: Package
+        shell: bash
+        run: |
+          set -euo pipefail
+          artefacts="$GITHUB_WORKSPACE/build/NoteMySample_artefacts/Release"
+          mkdir -p "$GITHUB_WORKSPACE/dist"
+
+          tar czf "$GITHUB_WORKSPACE/dist/vst3-${{ matrix.name }}.tar.gz" \
+              -C "$artefacts/VST3" NoteMySample.vst3
+
+          if [ -d "$artefacts/AU" ]; then
+            tar czf "$GITHUB_WORKSPACE/dist/au-${{ matrix.name }}.tar.gz" \
+                -C "$artefacts/AU" NoteMySample.component
+          fi
+
+      - name: Upload intermediate build
         uses: actions/upload-artifact@v4
         with:
-          name: NoteMySample-${{ matrix.name }}
-          path: |
-            build/NoteMySample_artefacts/Release/VST3/
-            build/NoteMySample_artefacts/Release/AU/
-          if-no-files-found: warn
+          name: intermediate-${{ matrix.name }}
+          path: dist/
+          retention-days: 7
+
+  bundle:
+    name: Single VST3 bundle
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: intermediate-*
+          path: incoming
+
+      - name: Unpack per-platform bundles
+        run: |
+          set -euo pipefail
+          mkdir -p unpacked
+
+          for archive in incoming/*/vst3-*.tar.gz; do
+            platform=$(basename "$archive" .tar.gz)
+            platform=${platform#vst3-}
+            mkdir -p "unpacked/$platform"
+            tar xzf "$archive" -C "unpacked/$platform"
+          done
+
+          for archive in incoming/*/au-*.tar.gz; do
+            [ -e "$archive" ] || continue
+            mkdir -p unpacked/AU
+            tar xzf "$archive" -C unpacked/AU
+          done
+
+      # macOS goes first so its Info.plist and moduleinfo.json win any tie.
+      - name: Merge into one VST3
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          Tools/merge_vst3_bundle.sh dist/NoteMySample.vst3 \
+            unpacked/macOS/NoteMySample.vst3 \
+            unpacked/Windows/NoteMySample.vst3 \
+            unpacked/Linux/NoteMySample.vst3
+
+      - name: Zip for distribution
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/^project(NoteMySample VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
+          distdir="$PWD/dist"
+
+          # zip is run from inside each parent so the archive has the bundle at
+          # its root, not a chain of directories above it.
+          (cd dist && zip -qry "NoteMySample-$version-VST3.zip" NoteMySample.vst3)
+          rm -rf dist/NoteMySample.vst3
+
+          if [ -d unpacked/AU/NoteMySample.component ]; then
+            (cd unpacked/AU \
+              && zip -qry "$distdir/NoteMySample-$version-AU-macOS.zip" NoteMySample.component)
+          fi
+
+          ls -la dist
+
+      - name: Upload single bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: NoteMySample-VST3-mac-windows-linux
+          path: dist/*.zip
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+
+          cat > notes.md <<'NOTES'
+          Um único `NoteMySample.vst3` que funciona no **macOS, Windows e Linux**.
+
+          Um bundle VST3 é uma pasta, e o formato guarda o binário de cada
+          plataforma em uma subpasta própria. Este carrega as três, então o host
+          só enxerga a que interessa para a máquina onde está rodando.
+
+          ### Instalação
+
+          Descompacte e copie a pasta `NoteMySample.vst3` para:
+
+          | Sistema | Destino |
+          | --- | --- |
+          | macOS | `~/Library/Audio/Plug-Ins/VST3/` |
+          | Windows | `C:\Program Files\Common Files\VST3\` |
+          | Linux | `~/.vst3/` |
+
+          O download separado do AU é só para quem usa Logic ou GarageBand — o
+          Audio Unit é um formato à parte e não cabe dentro de um bundle VST3.
+
+          ### Observações
+
+          - Os binários não são assinados. No macOS, na primeira vez use botão
+            direito → Abrir, ou rode
+            `xattr -dr com.apple.quarantine NoteMySample.vst3`.
+          - No Windows o bundle é uma **pasta** `.vst3`, o formato padrão desde o
+            VST3 SDK 3.6.10. O Ableton Live 10.1+ e os hosts modernos leem isso
+            normalmente; hosts muito antigos que só aceitam um `.dll` avulso não.
+          NOTES
+
+          gh release create "$GITHUB_REF_NAME" dist/*.zip \
+            --title "NoteMySample $GITHUB_REF_NAME" \
+            --notes-file notes.md
