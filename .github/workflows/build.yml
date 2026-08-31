@@ -48,20 +48,28 @@ jobs:
 
       # Tarred rather than uploaded as loose files: artifact upload does not
       # preserve the executable bit, and the merged bundle needs it.
+      #
+      # Every path here stays relative to the workspace.  An absolute path on
+      # the Windows runner starts "D:\", and GNU tar reads the colon as a
+      # host:path separator and tries to open a network connection to a host
+      # called D.  --force-local would fix it there but macOS ships bsdtar,
+      # which has no such option, so relative paths are the portable answer.
       - name: Package
         shell: bash
         run: |
           set -euo pipefail
-          artefacts="$GITHUB_WORKSPACE/build/NoteMySample_artefacts/Release"
-          mkdir -p "$GITHUB_WORKSPACE/dist"
+          artefacts="build/NoteMySample_artefacts/Release"
+          mkdir -p dist
 
-          tar czf "$GITHUB_WORKSPACE/dist/vst3-${{ matrix.name }}.tar.gz" \
+          tar czf "dist/vst3-${{ matrix.name }}.tar.gz" \
               -C "$artefacts/VST3" NoteMySample.vst3
 
           if [ -d "$artefacts/AU" ]; then
-            tar czf "$GITHUB_WORKSPACE/dist/au-${{ matrix.name }}.tar.gz" \
+            tar czf "dist/au-${{ matrix.name }}.tar.gz" \
                 -C "$artefacts/AU" NoteMySample.component
           fi
+
+          ls -la dist
 
       - name: Upload intermediate build
         uses: actions/upload-artifact@v4
