@@ -58,9 +58,12 @@ if(APPLE)
 endif()
 
 juce_add_plugin(NoteMySample
-    COMPANY_NAME             "Andre Beltrame"
-    BUNDLE_ID                com.andrebeltrame.notemysample
-    PLUGIN_MANUFACTURER_CODE Abtr
+    # COMPANY_NAME is what a DAW files the plug-in under: Live groups its
+    # plug-in browser by manufacturer, so this decides which folder it lands in
+    # alongside the rest of the catalogue.
+    COMPANY_NAME             "Nowhr Dynamics"
+    BUNDLE_ID                com.nowhrdynamics.notemysample
+    PLUGIN_MANUFACTURER_CODE Nwhr
     PLUGIN_CODE              Nms1
     FORMATS                  ${NMS_FORMATS}
     PRODUCT_NAME             "NoteMySample"
