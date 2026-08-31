@@ -1,0 +1,28 @@
+# Build
+build/
+Builds/
+cmake-build-*/
+out/
+*.o
+*.a
+*.so
+*.dylib
+*.dll
+*.vst3
+*.component
+*.exe
+
+# IDE
+.vscode/
+.idea/
+*.xcodeproj
+*.user
+compile_commands.json
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Deps fetched at configure time
+_deps/
+JUCE/
