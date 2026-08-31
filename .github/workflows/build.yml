@@ -90,7 +90,10 @@ jobs:
   bundle:
     name: Single VST3 bundle
     needs: build
-    runs-on: ubuntu-latest
+    # Runs on macOS because adding the Windows and Linux payloads invalidates
+    # the ad-hoc signature JUCE puts on the macOS bundle, and codesign is the
+    # only thing that can re-seal it.
+    runs-on: macos-latest
     permissions:
       contents: write
 
@@ -129,6 +132,35 @@ jobs:
             unpacked/macOS/NoteMySample.vst3 \
             unpacked/Windows/NoteMySample.vst3 \
             unpacked/Linux/NoteMySample.vst3
+
+      # Adding files under Contents/ leaves _CodeSignature/CodeResources sealing
+      # a bundle that no longer exists, so the merged bundle is re-signed.  Then
+      # both properties that silently broke the first 1.0.0 build are asserted,
+      # so neither can ship again unnoticed.
+      - name: Re-sign and verify the merged bundle
+        run: |
+          set -euo pipefail
+          bundle=dist/NoteMySample.vst3
+
+          codesign --force --sign - "$bundle"
+          codesign --verify --strict --verbose=2 "$bundle"
+
+          archs=$(lipo -archs "$bundle/Contents/MacOS/NoteMySample")
+          echo "macOS architectures: $archs"
+
+          for required in x86_64 arm64; do
+            case " $archs " in
+              *" $required "*) ;;
+              *) echo "error: macOS binary is missing $required" >&2; exit 1 ;;
+            esac
+          done
+
+          for required in x86_64-win/NoteMySample.vst3 x86_64-linux/NoteMySample.so; do
+            if [ ! -f "$bundle/Contents/$required" ]; then
+              echo "error: merged bundle is missing Contents/$required" >&2
+              exit 1
+            fi
+          done
 
       - name: Zip for distribution
         run: |
@@ -196,12 +228,14 @@ jobs:
             normalmente; hosts muito antigos que só aceitam um `.dll` avulso não.
           NOTES
 
+          # Replaced rather than uploaded over the top, so the tag always points
+          # at the commit whose build produced the attached binaries.
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            echo "release $RELEASE_TAG already exists; uploading assets"
-            gh release upload "$RELEASE_TAG" dist/*.zip --clobber
-          else
-            gh release create "$RELEASE_TAG" dist/*.zip \
-              --target "$GITHUB_SHA" \
-              --title "NoteMySample $RELEASE_TAG" \
-              --notes-file notes.md
+            echo "replacing existing release $RELEASE_TAG"
+            gh release delete "$RELEASE_TAG" --yes --cleanup-tag
           fi
+
+          gh release create "$RELEASE_TAG" dist/*.zip \
+            --target "$GITHUB_SHA" \
+            --title "NoteMySample $RELEASE_TAG" \
+            --notes-file notes.md

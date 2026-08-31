@@ -110,8 +110,8 @@ sudo apt install libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev \
 | Windows | `C:\Program Files\Common Files\VST3\` |
 | Linux | `~/.vst3/` |
 
-No macOS, como o binário não é assinado, na primeira vez use botão direito → Abrir ou rode
-`xattr -dr com.apple.quarantine NoteMySample.vst3`.
+No macOS o bundle é assinado ad-hoc, mas não é notarizado, então na primeira vez use botão direito
+→ Abrir ou rode `xattr -dr com.apple.quarantine NoteMySample.vst3`.
 
 ## Um bundle, todas as plataformas
 

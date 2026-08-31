@@ -1,15 +1,17 @@
 cmake_minimum_required(VERSION 3.22)
 
+# These have to precede project().  project() creates the cache entries itself
+# during platform setup, and a later `set(... CACHE STRING ...)` without FORCE
+# is silently a no-op -- which produced a macOS binary containing only the
+# build machine's own architecture.  Harmless on Linux and Windows.
+set(CMAKE_OSX_ARCHITECTURES "x86_64;arm64" CACHE STRING "macOS build architectures")
+set(CMAKE_OSX_DEPLOYMENT_TARGET "10.13" CACHE STRING "Minimum macOS version")
+
 project(NoteMySample VERSION 1.0.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
-
-if(APPLE)
-    set(CMAKE_OSX_DEPLOYMENT_TARGET "10.13" CACHE STRING "Minimum macOS version")
-    set(CMAKE_OSX_ARCHITECTURES "x86_64;arm64" CACHE STRING "Build architectures")
-endif()
 
 option(NMS_BUILD_TESTS "Build the analysis test runner" ON)
 
