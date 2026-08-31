@@ -220,8 +220,9 @@ jobs:
 
           ### Observações
 
-          - Os binários não são assinados. No macOS, na primeira vez use botão
-            direito → Abrir, ou rode
+          - O bundle do macOS é assinado ad-hoc e é universal (Intel + Apple
+            Silicon), mas não é notarizado. Na primeira vez use botão direito
+            → Abrir, ou rode
             `xattr -dr com.apple.quarantine NoteMySample.vst3`.
           - No Windows o bundle é uma **pasta** `.vst3`, o formato padrão desde o
             VST3 SDK 3.6.10. O Ableton Live 10.1+ e os hosts modernos leem isso
